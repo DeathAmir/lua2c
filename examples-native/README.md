@@ -6,7 +6,7 @@ objects into the final executable.
 
 The C++ module is not emitted as a separate shared library. On Windows the
 runtime package contains exactly two application files: `native_module.exe`
-and `lua51.dll`.
+and the Lua runtime DLL.
 
 ## Automatic build
 
@@ -20,7 +20,7 @@ LUA_PATH="./lib/?.lua;;" python3 examples-native/build_native.py \
 ```
 
 On Windows, run the command from an MSYS2 UCRT64 shell. The build script
-creates `native_module.exe` and copies the Lua 5.1 runtime as `lua51.dll`
+creates `native_module.exe` and copies the Lua 5.1 runtime as the Lua runtime DLL
 beside it. The C++ standard libraries are linked statically.
 
 ## Adding another native module
