@@ -42,6 +42,30 @@ jobs:
         run: |
           ./bisect
 
+      - name: Build native C++ Lua module
+        run: |
+          g++ -O2 -Wall -Wextra -shared -fPIC \
+            $(pkg-config --cflags lua5.1) \
+            examples-native/native_math.cpp -o native_math.so \
+            $(pkg-config --libs lua5.1)
+
+      - name: Translate Lua script that imports the native module
+        env:
+          LUA_PATH: "./lib/?.lua;;"
+        run: |
+          lua5.1 lua2c.lua examples-native/native_module.lua > native_module.c
+          test -s native_module.c
+
+      - name: Compile generated C executable
+        run: |
+          cc -O2 -Wall -Wextra native_module.c -o native_module \
+            $(pkg-config --cflags --libs lua5.1)
+
+      - name: Run generated executable with native module
+        run: |
+          LUA_CPATH="./?.so;;" ./native_module | tee native_module.log
+          grep -q "NATIVE_MODULE_TEST_OK" native_module.log
+
       - name: Upload build outputs
         uses: actions/upload-artifact@v4
         with:
@@ -49,4 +73,7 @@ jobs:
           path: |
             bisect.c
             bisect
+            native_module.c
+            native_module
+            native_math.so
           if-no-files-found: error
