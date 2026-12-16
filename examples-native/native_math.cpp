@@ -1,5 +1,7 @@
+extern "C" {
 #include <lua.h>
 #include <lauxlib.h>
+}
 
 static int native_add(lua_State *L)
 {
