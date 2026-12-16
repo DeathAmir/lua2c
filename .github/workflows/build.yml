@@ -81,9 +81,10 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           test -s native_module.exe
-          test -s lua51.dll
-          objdump -p native_module.exe | grep -qi "DLL Name: lua51.dll"
-          test "$(find . -maxdepth 1 -type f \( -name 'native_module.exe' -o -name 'lua51.dll' \) | wc -l)" -eq 2
+          lua_dll=$(objdump -p native_module.exe | sed -n 's/.*DLL Name: //p' | grep -i 'lua.*\\.dll' | head -n1)
+          test -n "$lua_dll"
+          test -s "$lua_dll"
+          test "$(find . -maxdepth 1 -type f -name '*.dll' | wc -l)" -eq 1
 
       - name: Upload Windows executable and Lua runtime
         if: matrix.platform == 'windows'
@@ -92,7 +93,7 @@ jobs:
           name: lua2c-windows
           path: |
             native_module.exe
-            lua51.dll
+            *.dll
           if-no-files-found: error
 
       - name: Upload Linux executable
