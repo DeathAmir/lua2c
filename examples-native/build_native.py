@@ -128,7 +128,7 @@ def main():
                 )
             imports = subprocess.check_output(["objdump", "-p", str(exe)], text=True)
             imported_lua = next(
-                (name for name in re.findall(r"DLL Name: ([^\\s]+)", imports)
+                (name for name in re.findall(r"DLL Name: ([^\s]+)", imports)
                  if "lua" in name.lower() and name.lower().endswith(".dll")),
                 None,
             )
