@@ -47,7 +47,7 @@ def main():
         if not cpp_source.is_file():
             parser.error(f"C++ source not found: {cpp_source}")
 
-    is_windows = os.name == "nt" or sys.platform.startswith(("win", "msys"))
+    is_windows = os.name == "nt" or "MSYSTEM" in os.environ or sys.platform.startswith(("win", "msys", "cygwin"))
     env = os.environ.copy()
     env.setdefault("LUA_PATH", "./lib/?.lua;;")
     lua = shutil.which("lua5.1") or shutil.which("lua")
@@ -144,7 +144,7 @@ def main():
             shutil.copy2(runtime, exe.parent / imported_lua)
 
     print(f"Built: {exe}")
-    if os.name == "nt":
+    if is_windows:
         print(f"Lua runtime: {exe.parent / imported_lua}")
 
 
