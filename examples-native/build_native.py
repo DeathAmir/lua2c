@@ -47,6 +47,7 @@ def main():
         if not cpp_source.is_file():
             parser.error(f"C++ source not found: {cpp_source}")
 
+    is_windows = os.name == "nt" or sys.platform.startswith(("win", "msys"))
     env = os.environ.copy()
     env.setdefault("LUA_PATH", "./lib/?.lua;;")
     lua = shutil.which("lua5.1") or shutil.which("lua")
@@ -61,7 +62,7 @@ def main():
     libs = shlex.split(output(["pkg-config", "--libs", "lua5.1"]))
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    exe = output_path.with_suffix(output_path.suffix + ".exe") if os.name == "nt" and output_path.suffix.lower() != ".exe" else output_path
+    exe = output_path.with_suffix(output_path.suffix + ".exe") if is_windows and output_path.suffix.lower() != ".exe" else output_path
     generated_c = output_path.with_suffix(".c")
 
     with tempfile.TemporaryDirectory(prefix="lua2c-native-") as temp:
@@ -111,10 +112,10 @@ def main():
             run([cxx, "-O2", "-Wall", "-Wextra", "-c", str(cpp_source.resolve()), "-o", str(obj), *cflags])
             objects.append(str(obj))
 
-        link_flags = ["-static-libgcc", "-static-libstdc++"] if os.name == "nt" else []
+        link_flags = ["-static-libgcc", "-static-libstdc++"] if is_windows else []
         run([cxx, *link_flags, "-o", str(exe), *objects, *libs])
 
-        if os.name == "nt":
+        if is_windows:
             prefix = pathlib.Path(output(["pkg-config", "--variable=prefix", "lua5.1"]))
             bin_dir = prefix / "bin"
             dlls = sorted(
