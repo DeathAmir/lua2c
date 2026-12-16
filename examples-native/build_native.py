@@ -1,6 +1,7 @@
 import argparse
 import os
 import pathlib
+import re
 import shlex
 import shutil
 import subprocess
@@ -125,11 +126,25 @@ def main():
                     f"expected exactly one Lua runtime DLL in {bin_dir}, found: "
                     + ", ".join(p.name for p in dlls)
                 )
-            shutil.copy2(dlls[0], exe.parent / "lua51.dll")
+            imports = subprocess.check_output(["objdump", "-p", str(exe)], text=True)
+            imported_lua = next(
+                (name for name in re.findall(r"DLL Name: ([^\\s]+)", imports)
+                 if "lua" in name.lower() and name.lower().endswith(".dll")),
+                None,
+            )
+            if not imported_lua:
+                raise SystemExit("linked executable does not import a Lua runtime DLL")
+            runtime = next(
+                (p for p in bin_dir.glob("*.dll") if p.name.lower() == imported_lua.lower()),
+                None,
+            )
+            if runtime is None:
+                raise SystemExit(f"Lua import {imported_lua} not found in {bin_dir}")
+            shutil.copy2(runtime, exe.parent / imported_lua)
 
     print(f"Built: {exe}")
     if os.name == "nt":
-        print(f"Lua runtime: {exe.parent / 'lua51.dll'}")
+        print(f"Lua runtime: {exe.parent / imported_lua}")
 
 
 if __name__ == "__main__":
