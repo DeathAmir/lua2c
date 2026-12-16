@@ -1,0 +1,52 @@
+name: Build lua2c
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Lua 5.1 to C
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Lua 5.1 and C toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1 liblua5.1-0-dev build-essential pkg-config
+
+      - name: Check Lua sources
+        run: |
+          find . -type f -name '*.lua' -print0 | xargs -0 -r -n1 luac5.1 -p
+
+      - name: Translate example to C
+        env:
+          LUA_PATH: "./lib/?.lua;;"
+        run: |
+          lua5.1 lua2c.lua examples-lua/bisect.lua > bisect.c
+          test -s bisect.c
+
+      - name: Compile generated C
+        run: |
+          cc -O2 -Wall -Wextra bisect.c -o bisect $(pkg-config --cflags --libs lua5.1)
+
+      - name: Run generated program
+        run: |
+          ./bisect
+
+      - name: Upload build outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: lua2c-linux-build
+          path: |
+            bisect.c
+            bisect
+          if-no-files-found: error
