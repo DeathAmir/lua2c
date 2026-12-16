@@ -36,11 +36,11 @@ g++ -o native_module native_module.o native_math.o $(pkg-config --libs lua5.1)
 ./native_module
 ```
 
-## Build on Windows with MSYS2 MINGW64
+## Build on Windows with MSYS2 UCRT64
 
-Install `mingw-w64-x86_64-gcc`, `mingw-w64-x86_64-lua51`,
-`mingw-w64-x86_64-pkgconf`, and Python. Run the same generation and compile
-commands in an MSYS2 MINGW64 shell, changing the output name to
+Install `mingw-w64-ucrt-x86_64-gcc`, `mingw-w64-ucrt-x86_64-lua51`,
+`mingw-w64-ucrt-x86_64-pkgconf`, and Python. Run the same generation and compile
+commands in an MSYS2 UCRT64 shell, changing the output name to
 `native_module.exe`.
 
 The C++ object is linked into the executable. The Lua 5.1 runtime is still a
