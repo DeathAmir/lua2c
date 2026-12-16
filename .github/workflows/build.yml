@@ -12,68 +12,92 @@ permissions:
 
 jobs:
   build:
-    name: Lua 5.1 to C
-    runs-on: ubuntu-latest
+    name: ${{ matrix.platform }} - Lua 5.1
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-latest
+            shell: bash
+            exe_suffix: ""
+          - platform: windows
+            os: windows-latest
+            shell: msys2 {0}
+            exe_suffix: ".exe"
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Lua 5.1 and C toolchain
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y lua5.1 liblua5.1-0-dev build-essential pkg-config
+          sudo apt-get install -y lua5.1 liblua5.1-0-dev build-essential pkg-config python3
+
+      - name: Install Windows dependencies
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-lua51
+            mingw-w64-x86_64-pkgconf
+            python
 
       - name: Check Lua sources
+        env:
+          LUA_PATH: "./lib/?.lua;;"
         run: |
           find . -type f -name '*.lua' -print0 | xargs -0 -r -n1 luac5.1 -p
 
-      - name: Translate example to C
+      - name: Translate and run bisect example
         env:
           LUA_PATH: "./lib/?.lua;;"
         run: |
           lua5.1 lua2c.lua examples-lua/bisect.lua > bisect.c
           test -s bisect.c
+          gcc -O2 -Wall -Wextra bisect.c -o bisect${{ matrix.exe_suffix }} $(pkg-config --cflags --libs lua5.1)
+          ./bisect${{ matrix.exe_suffix }}
 
-      - name: Compile generated C
-        run: |
-          cc -O2 -Wall -Wextra bisect.c -o bisect $(pkg-config --cflags --libs lua5.1)
-
-      - name: Run generated program
-        run: |
-          ./bisect
-
-      - name: Build native C++ Lua module
-        run: |
-          g++ -O2 -Wall -Wextra -shared -fPIC \
-            $(pkg-config --cflags lua5.1) \
-            examples-native/native_math.cpp -o native_math.so \
-            $(pkg-config --libs lua5.1)
-
-      - name: Translate Lua script that imports the native module
+      - name: Translate Lua that imports the native C++ module
         env:
           LUA_PATH: "./lib/?.lua;;"
         run: |
           lua5.1 lua2c.lua examples-native/native_module.lua > native_module.c
           test -s native_module.c
+          python examples-native/embed_native_module.py native_module.c native_math luaopen_native_math
+          grep -q "LUA2C_STATIC_MODULE: native_math" native_module.c
 
-      - name: Compile generated C executable
+      - name: Compile and statically link the native C++ module
         run: |
-          cc -O2 -Wall -Wextra native_module.c -o native_module \
-            $(pkg-config --cflags --libs lua5.1)
+          gcc -O2 -Wall -Wextra -c native_module.c -o native_module.o $(pkg-config --cflags lua5.1)
+          g++ -O2 -Wall -Wextra -c examples-native/native_math.cpp -o native_math.o $(pkg-config --cflags lua5.1)
+          g++ -o native_module${{ matrix.exe_suffix }} native_module.o native_math.o $(pkg-config --libs lua5.1)
 
-      - name: Run generated executable with native module
+      - name: Run executable without external native module
         run: |
-          LUA_CPATH="./?.so;;" ./native_module | tee native_module.log
+          ./native_module${{ matrix.exe_suffix }} | tee native_module.log
           grep -q "NATIVE_MODULE_TEST_OK" native_module.log
+          test ! -e native_math.so
+          test ! -e native_math.dll
 
       - name: Upload build outputs
         uses: actions/upload-artifact@v4
         with:
-          name: lua2c-linux-build
+          name: lua2c-${{ matrix.platform }}-build
           path: |
             bisect.c
-            bisect
+            bisect${{ matrix.exe_suffix }}
             native_module.c
-            native_module
-            native_math.so
+            native_module${{ matrix.exe_suffix }}
+            native_module.o
+            native_math.o
           if-no-files-found: error
